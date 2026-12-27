@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Excel to Charts</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; text-align: center; padding: 20px; }
+    button { padding: 10px 20px; margin: 5px; cursor: pointer; }
+    .chart { max-width: 500px; margin: 30px auto; }
+  </style>
+</head>
+<body>
+  <h1>Excel to Charts</h1>
+  <button id="up">Upload Excel file</button>
+  <button id="gen" disabled>Generate charts</button>
+  <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
+  <p id="msg"></p>
+
+  <div class="chart"><canvas id="pie"></canvas></div>
+  <div class="chart"><canvas id="bar"></canvas></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let file, charts = [];
+
+// Upload button opens the file picker
+$('up').onclick = () => $('file').click();
+
+$('file').onchange = e => {
+  file = e.target.files[0];
+  $('gen').disabled = !file;
+  $('msg').textContent = file ? 'Selected: ' + file.name : '';
+};
+
+// Generate button reads the file and draws the charts
+$('gen').onclick = async () => {
+  const wb = XLSX.read(await file.arrayBuffer());
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header: 1});
+
+  // Group rows by column A, using the numbers in column B
+  const count = {}, total = {};
+  rows.slice(1).forEach(r => {
+    const name = r[0], value = r[1];
+    if (!name || typeof value !== 'number') return;
+    count[name] = (count[name] || 0) + 1;
+    total[name] = (total[name] || 0) + value;
+  });
+
+  const labels = Object.keys(count);
+  if (!labels.length) {
+    $('msg').textContent = 'Put names in column A and numbers in column B.';
+    return;
+  }
+
+  const counts = labels.map(n => count[n]);
+  const averages = labels.map(n => total[n] / count[n]);
+
+  charts.forEach(c => c.destroy());
+  charts = [
+    new Chart($('pie'), {
+      type: 'pie',
+      data: {labels, datasets: [{label: 'Count', data: counts}]}
+    }),
+    new Chart($('bar'), {
+      type: 'bar',
+      data: {labels, datasets: [{label: 'Average ' + rows[0][1], data: averages}]},
+      options: {scales: {y: {beginAtZero: true}}}
+    })
+  ];
+};
+</script>
+</body>
+</html>
